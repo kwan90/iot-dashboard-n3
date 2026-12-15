@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>Demo IoT · Arduino Uno và ESP-12E</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f6fb;
+      --surface: #fff;
+      --soft: #f7f9fc;
+      --ink: #14213a;
+      --muted: #52647e;
+      --border: #dce5f0;
+      --blue: #2258cb;
+      --blue-soft: #eef4ff;
+      --violet: #6942ad;
+      --violet-soft: #f4efff;
+      --green: #087455;
+      --green-soft: #e8f8f0;
+      --mono: "Cascadia Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--bg); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1.13rem; }
+    h3 { font-size: 1rem; }
+    button, input, select { font: inherit; color: inherit; }
+    button, select, input[type="datetime-local"] {
+      min-height: 2.5rem; padding: 0.42rem 0.72rem; border: 1px solid #becbdc; border-radius: 0.55rem; background: var(--surface);
+    }
+    button { font-weight: 650; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+    button:disabled, input:disabled { color: var(--muted); background: var(--soft); cursor: default; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    .primary { background: var(--blue); color: white; border-color: var(--blue); }
+    .primary:hover:not(:disabled) { background: #1747aa; color: white; }
+    .shell { width: min(100% - 2.5rem, 78rem); margin-inline: auto; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .top { min-height: 4.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-icon { padding: 0.6rem; border-radius: 0.7rem; background: var(--blue-soft); color: var(--blue); font: 700 0.92rem var(--mono); }
+    .badge { border-radius: 99px; padding: 0.3rem 0.68rem; color: var(--green); background: var(--green-soft); font-size: 0.77rem; font-weight: 700; }
+    .subtle { color: var(--muted); font-size: 0.82rem; }
+    main { display: grid; gap: 1rem; padding-block: 1.35rem 2.5rem; }
+    .page-title h2 { font-size: 1.45rem; letter-spacing: -0.025em; }
+    .panel { min-width: 0; border: 1px solid var(--border); border-radius: 0.9rem; background: var(--surface); box-shadow: 0 2px 4px #14213a07; }
+    .toolbar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .toolbar { padding: 0.8rem 1rem; justify-content: space-between; border-bottom: 1px solid var(--border); }
+    .toolbar label { font-size: 0.8rem; color: var(--muted); font-weight: 650; }
+    .diagram { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr) 2.9rem) minmax(0, 1fr); padding: 1rem; }
+    .mqtt { --accent: var(--blue); --tone: var(--blue-soft); }
+    .uart { --accent: var(--violet); --tone: var(--violet-soft); }
+    .hardware { --accent: var(--green); --tone: var(--green-soft); }
+    .node {
+      padding: 0.75rem; min-width: 0; min-height: 8.55rem; border: 1px solid var(--border); border-top: 3px solid var(--accent);
+      border-radius: 0.65rem; display: flex; flex-direction: column; overflow-wrap: anywhere;
+    }
+    .node[data-active="true"] { background: var(--tone); border-color: var(--accent); box-shadow: 0 0 0 2px var(--tone); }
+    .node p:first-child { color: var(--accent); font-size: 0.69rem; font-weight: 750; margin-bottom: 0.35rem; }
+    .node-data { padding-top: 0.44rem; margin-top: auto; border-top: 1px solid var(--border); font-size: 0.76rem; font-weight: 650; }
+    .hop { align-self: center; display: grid; justify-items: center; text-align: center; color: var(--accent); opacity: 0.67; font: 650 0.65rem var(--mono); }
+    .hop[data-active="true"] { opacity: 1; }
+    .hop b { font-size: 1.2rem; }
+    .step { padding: 0.78rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; border-top: 1px solid var(--border); border-radius: 0 0 0.9rem 0.9rem; background: var(--soft); }
+    #stage-number { font: 700 0.74rem var(--mono); color: var(--blue); background: var(--blue-soft); padding: 0.33rem 0.5rem; border-radius: 0.4rem; }
+    #stage-title { font-weight: 700; font-size: 0.91rem; }
+    .cards { display: grid; gap: 0.9rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card { padding: 0.92rem 1rem; }
+    .card h2 { margin-bottom: 0.65rem; }
+    form label, .input-label { display: block; margin-top: 0.6rem; font-size: 0.82rem; font-weight: 650; }
+    input[type="range"] { width: 100%; margin: 0.55rem 0; accent-color: var(--blue); }
+    input[type="datetime-local"] { display: block; width: 100%; min-width: 0; margin: 0.28rem 0 0.5rem; }
+    .readout { display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
+    .readout output { color: var(--green); font: 700 1.28rem var(--mono); }
+    .mode { margin: 0.75rem 0 0.35rem; }
+    [aria-pressed="true"] { background: var(--green-soft); border-color: #8ac8b1; color: var(--green); }
+    .lamp { display: inline-block; width: 0.65rem; height: 0.65rem; margin-right: 0.4rem; background: #576985; border-radius: 50%; }
+    .lamp.on { background: #f2ae2d; box-shadow: 0 0 0 4px #f2ae2d38; }
+    .packet { margin-top: 0.6rem; padding: 0.75rem; background: #14213a; border-radius: 0.65rem; color: #e7eef9; min-height: 6rem; }
+    #packet-path { color: #a9c8ff; font-weight: 650; font-size: 0.77rem; }
+    pre { font: 0.79rem/1.5 var(--mono); margin: 0.45rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .records { display: grid; align-items: start; gap: 0.9rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .record-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem 0.8rem; margin-bottom: 0.45rem; }
+    .record-head h2 { margin: 0; }
+    .table-scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.83rem; }
+    th, td { text-align: left; border-bottom: 1px solid var(--border); padding: 0.47rem 0.4rem; }
+    th { background: var(--soft); color: var(--muted); }
+    #log { list-style: none; padding: 0; margin: 0; font-size: 0.8rem; }
+    #log li { display: grid; grid-template-columns: 4.75rem 1fr; gap: 0.35rem; padding-block: 0.37rem; border-bottom: 1px solid var(--border); }
+    time { color: var(--muted); font-family: var(--mono); }
+    @media (max-width: 54rem) {
+      .diagram { grid-template-columns: repeat(4, minmax(0, 1fr) 2.3rem) minmax(0, 1fr); }
+      .node { padding: 0.55rem; }
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .packet-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 44rem) {
+      .shell { width: calc(100% - 1.25rem); }
+      .diagram { grid-template-columns: 1fr; }
+      .node { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.18rem 0.45rem; }
+      .node p:first-child { grid-column: 1 / -1; margin: 0; }
+      .node h3 { grid-column: 1; }
+      .node .subtle { grid-column: 1; }
+      .node-data { grid-column: 2; grid-row: 2 / 4; border-top: 0; border-left: 1px solid var(--border); padding: 0 0 0 0.55rem; margin: 0; }
+      .hop { justify-self: center; grid-template-columns: auto auto; align-items: center; gap: 0.4rem; }
+      .hop b { transform: rotate(90deg); }
+      .records { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 34rem) {
+      .cards { grid-template-columns: 1fr; }
+      .brand-icon { display: none; }
+      .toolbar, .card { padding-inline: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell top">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">IoT</span>
+        <div><h1>Demo hệ thống IoT</h1><p class="subtle">Arduino Uno · ESP-12E · EMQX · Vercel</p></div>
+      </div>
+      <p class="badge">Mô phỏng ngoại tuyến</p>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="page-title">
+      <h2 id="flow-title">Luồng dữ liệu và điều khiển</h2>
+      <p class="subtle">Chạy từng bước để xem dữ liệu được đóng gói và truyền giữa các thành phần.</p>
+    </div>
+    <section class="panel" aria-labelledby="flow-title">
+      <div class="toolbar">
+        <div class="controls">
+          <button class="primary" type="button" id="play">Tạm dừng</button>
+          <button type="button" id="next">Từng bước</button>
+          <button type="button" id="reset">Đặt lại</button>
+          <label for="speed">Tốc độ</label>
+          <select id="speed">
+            <option value="2000">Chậm</option>
+            <option value="1200" selected>Vừa</option>
+            <option value="650">Nhanh</option>
+          </select>
+        </div>
+        <div class="controls">
+          <select id="scenario" aria-label="Kịch bản mô phỏng">
+            <option value="state">Đọc số đo cảm biến</option>
+            <option value="detect">Đưa vật lại gần</option>
+            <option value="led">Điều khiển LED từ web</option>
+            <option value="clock">Đặt giờ RTC từ web</option>
+            <option value="ota">Cập nhật firmware qua OTA</option>
+          </select>
+          <button type="button" id="run">Chạy kịch bản</button>
+        </div>
+      </div>
+      <div class="diagram">
+        <article class="node mqtt" id="web"><p>Trình duyệt</p><h3>Dashboard</h3><p class="subtle">Vercel</p><p class="node-data" id="web-data">Chờ số đo</p></article>
+        <div class="hop mqtt" id="wss"><b aria-hidden="true">↔</b><span>WSS 8084</span></div>
+        <article class="node mqtt" id="broker"><p>Broker MQTT</p><h3>EMQX</h3><p class="subtle">Rule ghi lịch sử</p><p class="node-data">MongoDB Atlas</p></article>
+        <div class="hop mqtt" id="tls"><b aria-hidden="true">↔</b><span>TLS 8883</span></div>
+        <article class="node uart" id="esp"><p>Cổng kết nối</p><h3>ESP-12E</h3><p class="subtle">Wi-Fi · GitHub OTA</p><p class="node-data" id="firmware">Firmware v6</p></article>
+        <div class="hop uart" id="uart"><b aria-hidden="true">↔</b><span>UART 9600</span></div>
+        <article class="node hardware" id="uno"><p>Vi điều khiển</p><h3>Arduino Uno</h3><p class="subtle">STATE · CMD · ACK</p><p class="node-data" id="uno-mode">Chế độ AUTO</p></article>
+        <div class="hop hardware" id="io"><b aria-hidden="true">↔</b><span>I²C / GPIO</span></div>
+        <article class="node hardware" id="sensor"><p>Ngoại vi</p><h3>HC-SR04 · DS1307</h3><p class="subtle">LED · D6</p><p class="node-data" id="sensor-data">120 cm · LED tắt</p></article>
+      </div>
+      <div class="step"><span id="stage-number">1 / 4</span><p id="stage-title">Arduino đọc khoảng cách và giờ RTC</p></div>
+    </section>
+
+    <div class="cards">
+      <section class="panel card" aria-labelledby="sensor-title">
+        <h2 id="sensor-title">Khoảng cách và LED</h2>
+        <div class="readout"><label for="distance">Vị trí vật cản</label><output id="distance-value" for="distance">120 cm</output></div>
+        <input type="range" id="distance" min="2" max="400" value="120">
+        <div class="controls">
+          <button type="button" id="near">Đưa gần · 25 cm</button>
+          <button type="button" id="far">Đưa xa · 150 cm</button>
+        </div>
+        <p class="mode"><span class="lamp" id="lamp" aria-hidden="true"></span><strong id="led-state">LED đang tắt</strong></p>
+        <div class="controls" aria-label="Chế độ LED">
+          <button type="button" data-mode="AUTO" aria-pressed="true">Tự động</button>
+          <button type="button" data-mode="ON" aria-pressed="false">Bật</button>
+          <button type="button" data-mode="OFF" aria-pressed="false">Tắt</button>
+        </div>
+      </section>
+      <section class="panel card" aria-labelledby="clock-title">
+        <h2 id="clock-title">Đồng hồ DS1307</h2>
+        <p id="rtc-time"></p>
+        <p class="subtle">Phát hiện gần nhất <span id="detected-time">—</span></p>
+        <form id="clock-form">
+          <label for="clock-input">Giờ Việt Nam (UTC+7)</label>
+          <input type="datetime-local" id="clock-input" step="1" min="2000-01-01T00:00" max="2099-12-31T23:59:59" required>
+          <div class="controls">
+            <button type="submit" id="set-clock">Đặt giờ</button>
+            <button type="button" id="computer-clock">Dùng giờ máy tính</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel card packet-card" aria-labelledby="packet-title">
+        <h2 id="packet-title">Gói tin đang truyền</h2>
+        <p class="subtle">Thiết bị <code>uno-01</code></p>
+        <div class="packet"><p id="packet-path"></p><pre id="packet-body"></pre></div>
+      </section>
+    </div>
+
+    <div class="records">
+      <section class="panel card" aria-labelledby="history-title">
+        <div class="record-head"><h2 id="history-title">Lịch sử bật/tắt LED</h2><span class="subtle">Atlas mô phỏng</span></div>
+        <p id="history-empty" class="subtle">Lịch sử xuất hiện sau khi LED đổi trạng thái và EMQX xử lý sự kiện.</p>
+        <div class="table-scroll" id="history-table" hidden>
+          <table>
+            <thead><tr><th scope="col">Thời điểm (UTC+7)</th><th scope="col">Trạng thái</th><th scope="col">Chế độ</th></tr></thead>
+            <tbody id="history"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel card" aria-labelledby="log-title">
+        <div class="record-head"><h2 id="log-title">Nhật ký truyền dữ liệu</h2><button type="button" id="clear-log">Xóa nhật ký</button></div>
+        <ul id="log"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const lay = id => document.getElementById(id);
+    const tienTo = 'iot/uno-01/';
+    const muiGioVietNam = 7 * 60 * 60 * 1000;
+    const nhanCheDo = { AUTO: 'Tự động', ON: 'Bật', OFF: 'Tắt' };
+    const cacNutCheDo = document.querySelectorAll('[data-mode]');
+    const trangThai = {
+      dangChay: true, khoangCach: 120, cheDo: 'AUTO', denBat: false, thayVat: false,
+      mauGan: 0, mocThayVat: 0, lechRtc: 0, phatHien: '-', firmware: 6
+    };
+    const hangDoiLed = [];
+    let luong = [];
+    let viTri = 0;
+    let dangChayLenh = false;
+    let boHenGio;
+    let soMauLenh = 0;
+
+    function gioIso(ms = Date.now()) {
+      return new Date(ms + muiGioVietNam).toISOString().slice(0, 19);
+    }
+
+    function gioRtc() {
+      return gioIso(Date.now() + trangThai.lechRtc);
+    }
+
+    function hienThi() {
+      lay('distance-value').value = trangThai.khoangCach + ' cm';
+      lay('sensor-data').textContent = trangThai.khoangCach + ' cm · LED ' + (trangThai.denBat ? 'bật' : 'tắt');
+      lay('rtc-time').textContent = gioRtc().replace('T', ' ');
+      lay('detected-time').textContent = trangThai.phatHien.replace('T', ' ');
+      lay('uno-mode').textContent = 'Chế độ ' + trangThai.cheDo;
+      lay('led-state').textContent = trangThai.denBat ? 'LED đang bật' : 'LED đang tắt';
+      lay('lamp').classList.toggle('on', trangThai.denBat);
+      lay('firmware').textContent = 'Firmware v' + trangThai.firmware;
+      lay('play').textContent = trangThai.dangChay ? 'Tạm dừng' : 'Tiếp tục';
+      lay('run').disabled = dangChayLenh;
+      lay('clock-input').disabled = dangChayLenh;
+      lay('set-clock').disabled = dangChayLenh;
+      lay('computer-clock').disabled = dangChayLenh;
+      for (const nut of cacNutCheDo) {
+        nut.disabled = dangChayLenh;
+        nut.setAttribute('aria-pressed', String(nut.dataset.mode === trangThai.cheDo));
+      }
+    }
+
+    function capNhatLed() {
+      const denMoi = trangThai.cheDo === 'ON' || (trangThai.cheDo === 'AUTO' && trangThai.thayVat);
+      if (denMoi !== trangThai.denBat) {
+        trangThai.denBat = denMoi;
+        hangDoiLed.push({ led_on: Number(denMoi), mode: trangThai.cheDo });
+      }
+    }
+
+    function docCamBien() {
+      const lucNay = performance.now();
+      if (trangThai.khoangCach <= 50) {
+        trangThai.mauGan = Math.min(trangThai.mauGan + 1, 3);
+        if (trangThai.mauGan === 3 && !trangThai.thayVat) {
+          trangThai.thayVat = true;
+          trangThai.phatHien = gioRtc();
+        }
+      } else {
+        trangThai.mauGan = 0;
+      }
+      if (trangThai.thayVat && trangThai.khoangCach <= 60) trangThai.mocThayVat = lucNay;
+      if (trangThai.thayVat && lucNay - trangThai.mocThayVat >= 3000) trangThai.thayVat = false;
+      capNhatLed();
+      hienThi();
+    }
+
+    function buoc(tieuDe, nut, day, huong, goiTin, thucHien) {
+      return { tieuDe, nut, day, huong, goiTin, thucHien };
+    }
+
+    function luongSoDo() {
+      const { khoangCach, phatHien, cheDo, denBat } = trangThai;
+      const gio = gioRtc();
+      const dong = [khoangCach, gio, phatHien, cheDo, Number(denBat)].join('|');
+      const mqtt = tienTo + 'state\n' + dong + '|' + Math.floor(Date.now() / 1000);
+      return [
+        buoc('Uno đọc HC-SR04 và đồng hồ DS1307', ['sensor', 'uno'], 'io', 'Cảm biến → Arduino Uno',
+          'HC-SR04 D7/D8 · ' + khoangCach + ' cm\nDS1307 A4/A5 · ' + gio),
+        buoc('Uno gửi dòng STATE qua UART', ['uno', 'esp'], 'uart', 'Arduino Uno → ESP-12E', 'STATE|' + dong),
+        buoc('ESP thêm thời điểm gửi và publish state', ['esp', 'broker'], 'tls', 'ESP-12E → EMQX', mqtt),
+        buoc('Dashboard nhận số đo qua WSS', ['broker', 'web'], 'wss', 'EMQX → Dashboard', mqtt, () => {
+          lay('web-data').textContent = khoangCach + ' cm · LED ' + (denBat ? 'bật' : 'tắt');
+        })
+      ];
+    }
+
+    function luongSuKienLed(suKien) {
+      const goiTin = JSON.stringify(suKien);
+      const muc = { device_id: 'uno-01', ...suKien, received_at_ms: Date.now() };
+      return [
+        buoc('ESP phát led-event khi cờ LED đổi', ['esp', 'broker'], 'tls', 'ESP-12E → EMQX', tienTo + 'led-event\n' + goiTin),
+        buoc('Rule r-f64c5e ghi lịch sử', ['broker'], '', 'EMQX → MongoDB Atlas', 'iot.led_history\n' + JSON.stringify(muc, null, 2), () => {
+          const dong = lay('history').insertRow(0);
+          for (const o of [gioIso(muc.received_at_ms).replace('T', ' '), suKien.led_on ? 'Bật' : 'Tắt', nhanCheDo[suKien.mode]]) {
+            dong.insertCell().textContent = o;
+          }
+          if (lay('history').rows.length > 20) lay('history').deleteRow(-1);
+          lay('history-table').hidden = false;
+          lay('history-empty').hidden = true;
+          hangDoiLed.shift();
+        }),
+        buoc('Dashboard tải lịch sử LED qua API', ['web'], '', 'Dashboard ↔ Vercel Function ↔ Atlas',
+          'GET /api/led-history?device=uno-01\n' + JSON.stringify({ suKien: [muc] }, null, 2))
+      ];
+    }
+
+    function chayLenh(thaoTac, giaTri) {
+      if (dangChayLenh) return;
+      const ma = (++soMauLenh).toString(16).padStart(16, '0');
+      const lenh = ma + '|' + thaoTac + '|' + giaTri;
+      const banTin = tienTo + 'command\n' + ma + '|' + (Math.floor(Date.now() / 1000) + 8) + '|' + thaoTac + '|' + giaTri;
+      batDau([
+        buoc('Dashboard gửi lệnh tới broker', ['web', 'broker'], 'wss', 'Dashboard → EMQX', banTin),
+        buoc('EMQX chuyển command đến ESP', ['broker', 'esp'], 'tls', 'EMQX → ESP-12E', banTin),
+        buoc('ESP chuyển CMD xuống Uno', ['esp', 'uno'], 'uart', 'ESP-12E → Arduino Uno', 'CMD|' + lenh),
+        buoc('Uno áp dụng lệnh và trả ACK', ['uno', 'esp'], 'uart', 'Arduino Uno → ESP-12E', 'ACK|' + ma + '|OK', () => {
+          if (thaoTac === 'MODE') {
+            trangThai.cheDo = giaTri;
+            capNhatLed();
+          } else {
+            trangThai.lechRtc = Date.parse(giaTri + '+07:00') - Date.now();
+          }
+        }),
+        buoc('Dashboard nhận xác nhận của Uno', ['esp', 'broker', 'web'], 'wss', 'ESP-12E → EMQX → Dashboard', tienTo + 'ack\n' + ma + '|OK', () => {
+          dangChayLenh = false;
+        })
+      ], true);
+    }
+
+    function chayOta() {
+      const phienBanMoi = trangThai.firmware + 1;
+      batDau([
+        buoc('ESP kiểm tra phiên bản trên GitHub', ['esp'], '', 'ESP-12E → GitHub Private (HTTPS)',
+          'GET /contents/ota.txt\n' + phienBanMoi + ' 123456789'),
+        buoc('ESP tải và xác minh firmware đã ký', ['esp'], '', 'GitHub Releases → ESP-12E',
+          'GET /releases/assets/123456789\nRSA/SHA-256 · Chữ ký hợp lệ'),
+        buoc('ESP khởi động lại và báo phiên bản', ['esp', 'broker', 'web'], 'tls', 'ESP-12E → EMQX → Dashboard',
+          tienTo + 'firmware\n' + phienBanMoi + '|' + Math.floor(Date.now() / 1000), () => {
+            trangThai.firmware = phienBanMoi;
+            dangChayLenh = false;
+          })
+      ], true);
+    }
+
+    function ghiNhatKy(tieuDe) {
+      const dong = document.createElement('li');
+      const thoiGian = document.createElement('time');
+      const moTa = document.createElement('span');
+      thoiGian.textContent = gioIso().slice(11);
+      moTa.textContent = tieuDe;
+      dong.append(thoiGian, moTa);
+      lay('log').prepend(dong);
+      if (lay('log').children.length > 8) lay('log').lastElementChild.remove();
+    }
+
+    function buocTiep() {
+      if (viTri >= luong.length) {
+        luong = hangDoiLed.length ? luongSuKienLed(hangDoiLed[0]) : luongSoDo();
+        viTri = 0;
+      }
+      const muc = luong[viTri++];
+      for (const the of document.querySelectorAll('.node, .hop')) {
+        the.dataset.active = String(muc.nut.includes(the.id) || the.id === muc.day);
+      }
+      lay('stage-number').textContent = viTri + ' / ' + luong.length;
+      lay('stage-title').textContent = muc.tieuDe;
+      lay('packet-path').textContent = muc.huong;
+      lay('packet-body').textContent = muc.goiTin;
+      muc.thucHien?.();
+      ghiNhatKy(muc.tieuDe);
+      hienThi();
+    }
+
+    function henChay() {
+      clearInterval(boHenGio);
+      if (trangThai.dangChay) boHenGio = setInterval(buocTiep, Number(lay('speed').value));
+    }
+
+    function batDau(cacBuoc, laLenh = false) {
+      luong = cacBuoc;
+      viTri = 0;
+      dangChayLenh = laLenh;
+      buocTiep();
+      henChay();
+    }
+
+    function datKhoangCach(cm) {
+      trangThai.khoangCach = cm;
+      lay('distance').value = cm;
+      hienThi();
+    }
+
+    lay('play').addEventListener('click', () => {
+      trangThai.dangChay = !trangThai.dangChay;
+      hienThi();
+      henChay();
+    });
+    lay('next').addEventListener('click', () => {
+      trangThai.dangChay = false;
+      henChay();
+      buocTiep();
+    });
+    lay('reset').addEventListener('click', () => {
+      Object.assign(trangThai, {
+        dangChay: true, khoangCach: 120, cheDo: 'AUTO', denBat: false, thayVat: false,
+        mauGan: 0, mocThayVat: 0, lechRtc: 0, phatHien: '-', firmware: 6
+      });
+      hangDoiLed.length = 0;
+      soMauLenh = 0;
+      lay('web-data').textContent = 'Chờ số đo';
+      lay('history').replaceChildren();
+      lay('history-table').hidden = true;
+      lay('history-empty').hidden = false;
+      lay('clock-input').value = gioIso();
+      lay('log').replaceChildren();
+      datKhoangCach(120);
+      batDau(luongSoDo());
+    });
+    lay('speed').addEventListener('change', henChay);
+    lay('distance').addEventListener('input', suKien => datKhoangCach(Number(suKien.target.value)));
+    lay('near').addEventListener('click', () => datKhoangCach(25));
+    lay('far').addEventListener('click', () => datKhoangCach(150));
+    lay('clear-log').addEventListener('click', () => lay('log').replaceChildren());
+    for (const nut of cacNutCheDo) nut.addEventListener('click', () => chayLenh('MODE', nut.dataset.mode));
+    lay('clock-form').addEventListener('submit', suKien => {
+      suKien.preventDefault();
+      let giaTri = lay('clock-input').value;
+      if (giaTri.length === 16) giaTri += ':00';
+      if (Number.isFinite(Date.parse(giaTri + '+07:00'))) chayLenh('CLOCK', giaTri);
+    });
+    lay('computer-clock').addEventListener('click', () => {
+      lay('clock-input').value = gioIso();
+      chayLenh('CLOCK', gioIso());
+    });
+    lay('run').addEventListener('click', () => {
+      trangThai.dangChay = true;
+      switch (lay('scenario').value) {
+        case 'detect':
+          if (trangThai.cheDo !== 'AUTO') chayLenh('MODE', 'AUTO');
+          else batDau(luongSoDo());
+          datKhoangCach(25);
+          break;
+        case 'led': chayLenh('MODE', trangThai.denBat ? 'OFF' : 'ON'); break;
+        case 'clock': lay('computer-clock').click(); break;
+        case 'ota': chayOta(); break;
+        default: batDau(luongSoDo());
+      }
+    });
+
+    lay('clock-input').value = gioIso();
+    setInterval(docCamBien, 150);
+    batDau(luongSoDo());
+  </script>
+</body>
+</html>
